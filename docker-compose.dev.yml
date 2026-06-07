@@ -1,0 +1,132 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4.1.6-alpine
+    ports:
+      - 5672
+    networks:
+      - services-network
+  auth:
+    build:
+      context: .
+      dockerfile: ./apps/auth/Dockerfile
+    env_file:
+      - ./apps/auth/.env
+    depends_on:
+      - rabbitmq
+    command: node auth/main
+    networks:
+      - services-network
+    volumes:
+      - ./logs:/app/logs
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: ./apps/api-gateway/Dockerfile
+    env_file:
+      - ./apps/api-gateway/.env
+    ports:
+      - 4000:4000
+    depends_on:
+      - rabbitmq
+    command: node api-gateway/main
+    networks:
+      - services-network
+    volumes:
+      - ./logs:/app/logs
+      - ./tmp/asr_uploads:/app/tmp/asr_uploads
+
+  doctor:
+    build:
+      context: .
+      dockerfile: ./apps/doctor/Dockerfile
+    env_file:
+      - ./apps/doctor/.env
+    depends_on:
+      - rabbitmq
+    command: node doctor/main
+    networks:
+      - services-network
+    volumes:
+      - ./logs:/app/logs
+      - ./tmp/asr_uploads:/app/tmp/asr_uploads
+
+  super-admin:
+    build:
+      context: .
+      dockerfile: ./apps/super-admin/Dockerfile
+    env_file:
+      - ./apps/super-admin/.env
+    depends_on:
+      - rabbitmq
+    command: node super-admin/main
+    networks:
+      - services-network
+    volumes:
+      - ./logs:/app/logs
+
+  asr:
+    build:
+      context: .
+      dockerfile: ./apps/asr/Dockerfile
+    env_file:
+      - ./apps/asr/.env
+    depends_on:
+      - rabbitmq
+    command: ['python3', 'run_consumer.py']
+    networks:
+      - services-network
+    volumes:
+      - ./logs/asr:/app/logs
+      - ./asr_model_cache:/app/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+  ocr:
+    build:
+      context: .
+      dockerfile: ./apps/ocr/Dockerfile
+    env_file:
+      - ./apps/ocr/.env
+    depends_on:
+      - rabbitmq
+    command: ['python', 'run_consumer.py']
+    networks:
+      - services-network
+    volumes:
+      - ./logs/ocr:/app/logs
+      - paddleocr-cache:/root/.paddlex
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  cloud-storage:
+    build:
+      context: .
+      dockerfile: ./apps/cloud-storage/Dockerfile
+    env_file:
+      - ./apps/cloud-storage/.env
+    depends_on:
+      - rabbitmq
+    command: node cloud-storage/main
+    networks:
+      - services-network
+    volumes:
+      - ./logs:/app/logs
+      - ./tmp/asr_uploads:/app/tmp/asr_uploads
+
+volumes:
+  paddleocr-cache:
+    driver: local
+
+networks:
+  services-network:
+    driver: bridge

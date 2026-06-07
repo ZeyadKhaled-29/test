@@ -1,0 +1,134 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4.1.6-alpine
+    restart: always
+    ports:
+      - 5672
+    volumes:
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./logs:/app/logs/rabbitmq
+    networks:
+      - services-network
+
+  auth:
+    image: youssefhassanien1/auth-service:latest
+    restart: always
+    env_file: ./auth.env
+    depends_on:
+      - rabbitmq
+    command: node auth/main
+    networks:
+      - services-network
+    volumes:
+      - ./logs:/app/logs
+
+  api-gateway:
+    image: youssefhassanien1/api-gateway:latest
+    restart: always
+    env_file: ./api-gateway.env
+    ports:
+      - "5000:5000"
+    depends_on:
+      - rabbitmq
+      - auth
+      - doctor
+      - ocr
+      - asr
+      - super-admin
+      - cloud-storage
+    command: node api-gateway/main
+    networks:
+      - services-network
+    volumes:
+      - ./logs:/app/logs
+      - ./tmp/asr_uploads:/app/tmp/asr_uploads
+
+  doctor:
+    image: youssefhassanien1/doctor-service:latest
+    restart: always
+    env_file: ./doctor.env
+    depends_on:
+      - rabbitmq
+    command: node doctor/main
+    networks:
+      - services-network
+    volumes:
+      - ./logs:/app/logs
+      - ./tmp/asr_uploads:/app/tmp/asr_uploads
+
+  super-admin:
+    image: youssefhassanien1/super-admin-service:latest
+    restart: always
+    env_file:
+      - ./super-admin.env
+    depends_on:
+      - rabbitmq
+    command: node super-admin/main
+    networks:
+      - services-network
+    volumes:
+      - ./logs:/app/logs
+
+  ocr:
+    image: youssefhassanien1/ocr-service:latest
+    restart: always
+    env_file:
+      - ./ocr.env
+    depends_on:
+      - rabbitmq
+    command: ['python', 'run_consumer.py']
+    networks:
+      - services-network
+    volumes:
+      - ./logs/ocr:/app/logs
+      - paddleocr-cache:/root/.paddlex
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  asr:
+    image: youssefhassanien1/asr-service:latest
+    restart: always
+    env_file:
+      - ./asr.env
+    depends_on:
+      - rabbitmq
+    command: ['python3', 'run_consumer.py']
+    networks:
+      - services-network
+    volumes:
+      - ./logs/asr:/app/logs
+      - ./asr_model_cache:/app/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  cloud-storage:
+    image: youssefhassanien1/cloud-storage-service:latest
+    restart: always
+    env_file:
+      - ./cloud-storage.env
+    depends_on:
+      - rabbitmq
+    command: node cloud-storage/main
+    networks:
+      - services-network
+    volumes:
+      - ./logs:/app/logs
+      - ./tmp/asr_uploads:/app/tmp/asr_uploads
+
+volumes:
+  paddleocr-cache:
+    driver: local
+
+networks:
+  services-network:
+    driver: bridge

@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Environment
+.env
+.venv
+env/
+venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Models (keep openvino, ignore PyTorch backups)
+*.pt
+
+# Temporary files
+temp_uploads/
+runs/
+
+# Logs
+logs/
+*.log
+
+# Caches
+.cache/
+.pytest_cache/
+.mypy_cache/
+
+# Data (if applicable)
+data/
+datasets/
+exports/
+
+# OS
+.DS_Store
+Thumbs.db
